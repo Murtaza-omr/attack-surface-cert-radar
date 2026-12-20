@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>رادار سطح الهجوم والشهادات | Attack Surface &amp; Certificate Radar — المبرمج مرتضى / Programmer Mortada</title>
+<meta name="description" content="اكتشاف حقيقي للنطاقات الفرعية من سجلات شفافية الشهادات، فحص DNS حي، كشف النطاقات المعلّقة المعرّضة للاستيلاء والشهادات القريبة من الانتهاء. Real subdomain discovery from Certificate Transparency logs, live DNS checks, dangling-subdomain takeover risk and certificate expiry radar.">
+<style>
+:root{--bg:#070b18;--panel:rgba(255,255,255,.055);--panel2:rgba(255,255,255,.09);--line:rgba(255,255,255,.13);
+--txt:#eef2ff;--mut:#9fb0d8;--acc:#38e1c6;--acc2:#7c6cff;--warn:#ffb648;--bad:#ff5d73;--good:#3ddc97;--red:#e8323e}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:"Segoe UI",Tahoma,Arial,sans-serif;background:var(--bg);color:var(--txt);min-height:100vh;overflow-x:hidden}
+.bgfx{position:fixed;inset:0;z-index:-1;background:
+ radial-gradient(700px 420px at 85% -5%,rgba(124,108,255,.32),transparent 60%),
+ radial-gradient(650px 420px at 8% 12%,rgba(56,225,198,.20),transparent 60%),
+ radial-gradient(800px 500px at 50% 110%,rgba(232,50,62,.14),transparent 60%),var(--bg)}
+.bgfx::after{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:44px 44px;mask-image:radial-gradient(ellipse at 50% 0%,#000 30%,transparent 75%)}
+.wrap{max-width:1180px;margin:0 auto;padding:18px 16px 110px}
+header{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;padding:14px 0 6px}
+.brand{display:flex;gap:14px;align-items:center}
+.logo{width:58px;height:58px;flex:0 0 auto;filter:drop-shadow(0 6px 18px rgba(56,225,198,.45))}
+.logo .sweep{transform-origin:50px 50px;animation:sweep 4s linear infinite}
+@keyframes sweep{to{transform:rotate(360deg)}}
+.logo .blip{animation:blip 2s ease-in-out infinite}.logo .blip2{animation-delay:.7s}.logo .blip3{animation-delay:1.3s}
+@keyframes blip{0%,100%{opacity:.25}50%{opacity:1}}
+h1{font-size:clamp(21px,4.4vw,34px);line-height:1.25;background:linear-gradient(90deg,#fff,var(--acc),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--mut);font-size:14px;margin-top:3px}
+.credit{font-size:13px;color:var(--acc);font-weight:700;margin-top:2px}
+.langbtn{background:var(--panel2);border:1px solid var(--line);color:var(--txt);border-radius:999px;padding:10px 18px;font-size:15px;cursor:pointer;transition:.25s;min-height:44px}
+.langbtn:hover{transform:translateY(-2px);border-color:var(--acc);box-shadow:0 8px 22px rgba(56,225,198,.25)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:18px;margin-top:16px;backdrop-filter:blur(14px);box-shadow:0 18px 44px rgba(0,0,0,.35);animation:rise .6s ease both}
+@keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+.card h2{font-size:19px;margin-bottom:6px;display:flex;align-items:center;gap:9px}
+.card h2 .ic{width:26px;height:26px;flex:0 0 auto;transition:transform .3s}
+.card:hover h2 .ic{transform:rotate(-8deg) scale(1.15)}
+.card p.hint{color:var(--mut);font-size:13.5px;line-height:1.7;margin-bottom:12px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:12px}
+.kpi{background:linear-gradient(160deg,var(--panel2),rgba(255,255,255,.03));border:1px solid var(--line);border-radius:16px;padding:14px 12px;text-align:center;transition:.25s;position:relative;overflow:hidden}
+.kpi:hover{transform:translateY(-4px);border-color:var(--acc)}
+.kpi .v{font-size:clamp(19px,3.4vw,27px);font-weight:800;font-variant-numeric:tabular-nums}
+.kpi .l{color:var(--mut);font-size:12.5px;margin-top:4px;line-height:1.5}
+.kpi .bar{height:5px;border-radius:99px;background:rgba(255,255,255,.1);margin-top:10px;overflow:hidden}
+.kpi .bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .7s cubic-bezier(.2,.8,.2,1)}
+.kpi.bad .v{color:var(--bad)}.kpi.warn .v{color:var(--warn)}.kpi.good .v{color:var(--good)}
+.verdict{display:flex;gap:12px;align-items:center;border-radius:16px;padding:14px 16px;margin-top:14px;border:1px solid var(--line);font-size:15px;line-height:1.8}
+.verdict .dot{width:16px;height:16px;border-radius:50%;flex:0 0 auto;animation:pulse 1.8s ease-in-out infinite}
+@keyframes pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.35);opacity:.65}}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:820px){.grid2{grid-template-columns:1fr}}
+canvas.chart{width:100%;height:240px;display:block}
+textarea,input,select{background:rgba(0,0,0,.32);border:1px solid var(--line);color:var(--txt);border-radius:12px;padding:11px 12px;font-size:14px;width:100%;font-family:inherit;transition:.2s}
+textarea:focus,input:focus,select:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px rgba(56,225,198,.18)}
+textarea{min-height:96px;resize:vertical;direction:ltr;text-align:left;font-family:Consolas,monospace;font-size:12.5px}
+input.ltr{direction:ltr;text-align:left}
+label.fl{display:block;font-size:13px;color:var(--mut);margin:0 0 6px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.row>*{flex:1 1 150px}
+.btn{background:linear-gradient(120deg,var(--acc),var(--acc2));border:none;color:#06121f;font-weight:800;border-radius:12px;padding:12px 18px;font-size:14.5px;cursor:pointer;transition:.22s;flex:0 0 auto;min-height:44px}
+.btn:hover{transform:translateY(-2px);box-shadow:0 10px 26px rgba(124,108,255,.4)}
+.btn.ghost{background:var(--panel2);color:var(--txt);border:1px solid var(--line)}
+.btn:disabled{opacity:.5;cursor:wait;transform:none}
+.btn:active{transform:scale(.97)}
+table{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}
+th,td{padding:8px;border-bottom:1px solid rgba(255,255,255,.08);text-align:center;white-space:nowrap}
+th{color:var(--mut);font-weight:700;font-size:12.5px;position:sticky;top:0;background:#101736;z-index:1}
+td:first-child,th:first-child{text-align:start;font-weight:700;direction:ltr}
+.tblwrap{overflow-x:auto;border-radius:12px;max-height:520px;overflow-y:auto}
+.pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:800}
+.pill.good{background:rgba(61,220,151,.16);color:var(--good)}
+.pill.warn{background:rgba(255,182,72,.16);color:var(--warn)}
+.pill.bad{background:rgba(255,93,115,.16);color:var(--bad)}
+.pill.mut{background:rgba(159,176,216,.16);color:var(--mut)}
+.pill.acc{background:rgba(56,225,198,.16);color:var(--acc)}
+.note{font-size:13px;color:var(--mut);line-height:1.85;margin-top:10px}
+.note b{color:var(--txt)}
+.log{max-height:170px;overflow:auto;font-size:13px;line-height:1.9;color:var(--mut)}
+.log div{border-bottom:1px dashed rgba(255,255,255,.07);padding:3px 0;animation:rise .4s ease both}
+.log time{color:var(--acc);font-variant-numeric:tabular-nums;margin-inline-end:8px}
+.prog{height:10px;border-radius:99px;background:rgba(255,255,255,.09);overflow:hidden;margin-top:12px;display:none}
+.prog.on{display:block}
+.prog i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .3s}
+footer{margin-top:26px;text-align:center;color:var(--mut);font-size:14px;line-height:2}
+footer a{color:var(--acc);text-decoration:none;font-weight:700;display:inline-block;padding:8px 4px}
+footer a:hover{text-decoration:underline}
+#sabBtn{position:fixed;bottom:20px;inset-inline-end:20px;width:66px;height:66px;border-radius:50%;border:none;cursor:pointer;z-index:60;
+ background:radial-gradient(circle at 32% 28%,#ff8a94,var(--red) 55%,#a3121e);box-shadow:0 14px 34px rgba(232,50,62,.5);transition:.25s;animation:floaty 3.2s ease-in-out infinite}
+#sabBtn:hover{transform:scale(1.08)}
+@keyframes floaty{0%,100%{translate:0 0}50%{translate:0 -7px}}
+#sabBtn .eye{position:absolute;top:24px;width:13px;height:17px;background:#fff;border-radius:50%;overflow:hidden}
+#sabBtn .eye.l{left:15px}#sabBtn .eye.r{right:15px}
+#sabBtn .pupil{position:absolute;width:6.5px;height:6.5px;background:#141414;border-radius:50%;left:3.2px;top:5px;transition:transform .12s}
+#sabBtn .smile{position:absolute;left:50%;bottom:13px;width:24px;height:12px;border:3px solid transparent;border-bottom-color:#fff;border-radius:50%;transform:translateX(-50%)}
+#sabPanel{visibility:hidden;position:fixed;bottom:98px;inset-inline-end:20px;width:min(380px,calc(100vw - 32px));max-height:min(560px,calc(100dvh - 130px));z-index:61;
+ background:rgba(13,18,38,.97);border:1px solid var(--line);border-radius:22px;box-shadow:0 26px 60px rgba(0,0,0,.6);display:flex;flex-direction:column;overflow:hidden;
+ opacity:0;pointer-events:none;transform:translateY(18px) scale(.96);transition:.32s cubic-bezier(.2,.9,.3,1.2)}
+#sabPanel.open{opacity:1;pointer-events:auto;transform:none;visibility:visible}
+#sabPanel .hd{padding:14px 16px;background:linear-gradient(120deg,rgba(232,50,62,.35),rgba(124,108,255,.35));font-weight:800;display:flex;justify-content:space-between;align-items:center}
+#sabPanel .hd button{background:none;border:none;color:#fff;font-size:19px;cursor:pointer;padding:10px 12px}
+#sabMsgs{padding:14px;overflow-y:auto;display:flex;flex-direction:column;gap:9px;font-size:14px;line-height:1.75;flex:1;min-height:0}
+.msg{overflow-wrap:anywhere;padding:10px 13px;border-radius:15px;max-width:88%;animation:rise .35s ease both;white-space:pre-wrap}
+.msg.bot{background:var(--panel2);align-self:flex-start;border-start-start-radius:4px}
+.msg.me{background:linear-gradient(120deg,var(--acc),var(--acc2));color:#06121f;font-weight:600;align-self:flex-end;border-start-end-radius:4px}
+.msg.typing{color:var(--mut)}
+.chips{display:flex;flex-wrap:wrap;gap:7px;padding:0 14px 10px;flex-shrink:0}
+.chip{background:var(--panel2);border:1px solid var(--line);color:var(--txt);border-radius:999px;padding:10px 14px;font-size:12.5px;cursor:pointer;transition:.2s;min-height:44px}
+.chip:hover{border-color:var(--acc);transform:translateY(-1px)}
+#sabForm{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line);flex-shrink:0}
+#sabForm input{flex:1}
+@media(max-width:820px){input,select,textarea{font-size:16px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+</style>
+</head>
+<body>
+<div class="bgfx"></div>
+<div class="wrap">
+<header>
+ <div class="brand">
+  <svg class="logo" viewBox="0 0 100 100" aria-hidden="true">
+   <circle cx="50" cy="50" r="42" fill="none" stroke="#38e1c6" stroke-width="3" opacity=".7"/>
+   <circle cx="50" cy="50" r="27" fill="none" stroke="#7c6cff" stroke-width="2.5" opacity=".7"/>
+   <circle cx="50" cy="50" r="12" fill="none" stroke="#ffb648" stroke-width="2.5" opacity=".8"/>
+   <g class="sweep"><path d="M50 50 L50 8 A42 42 0 0 1 80 20 Z" fill="rgba(56,225,198,.28)"/><line x1="50" y1="50" x2="50" y2="8" stroke="#38e1c6" stroke-width="3" stroke-linecap="round"/></g>
+   <circle class="blip" cx="66" cy="34" r="4.5" fill="#ff5d73"/>
+   <circle class="blip blip2" cx="34" cy="62" r="4" fill="#3ddc97"/>
+   <circle class="blip blip3" cx="60" cy="70" r="3.5" fill="#ffb648"/>
+   <circle cx="50" cy="50" r="4" fill="#eef2ff"/>
+  </svg>
+  <div>
+   <h1 data-i18n="title"></h1>
+   <div class="sub" data-i18n="subtitle"></div>
+   <div class="credit" data-i18n="credit"></div>
+  </div>
+ </div>
+ <button class="langbtn" id="langBtn" type="button">English</button>
+</header>
+
+<section class="card" aria-label="dashboard">
+ <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#38e1c6" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg><span data-i18n="dash"></span></h2>
+ <p class="hint" data-i18n="dashHint"></p>
+ <div class="kpis" id="kpis"></div>
+ <div class="verdict" id="verdict"><span class="dot" style="background:var(--mut)"></span><span id="verdictTxt" aria-live="polite"></span></div>
+ <div class="grid2" style="margin-top:16px">
+  <div><label class="fl" data-i18n="chExpiry"></label><canvas class="chart" id="chExpiry" role="img" aria-label="Certificate expiry chart"></canvas></div>
+  <div><label class="fl" data-i18n="chRisk"></label><canvas class="chart" id="chRisk" role="img" aria-label="Host risk chart"></canvas></div>
+ </div>
+</section>
+
+<section class="card">
+ <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#7c6cff" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z"/></svg><span data-i18n="scanT"></span></h2>
+ <p class="hint" data-i18n="scanHint"></p>
+ <div class="row">
+  <div style="flex:2 1 240px"><label class="fl" for="inDomain" data-i18n="domain"></label><input id="inDomain" class="ltr" placeholder="example.com" autocomplete="off" spellcheck="false"></div>
+  <div><label class="fl" for="selCap" data-i18n="cap"></label>
+   <select id="selCap"><option value="50">50</option><option value="150" selected>150</option><option value="300">300</option><option value="600">600</option></select></div>
+  <button class="btn" id="btnScan" type="button" data-i18n="scan"></button>
+  <button class="btn ghost" id="btnExample" type="button" data-i18n="example"></button>
+ </div>
+ <div class="prog" id="prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="progBar"></i></div>
+ <p class="note" id="scanNote" aria-live="polite"></p>
+ <div style="margin-top:14px">
+  <label class="fl" for="inManual" data-i18n="manual"></label>
+  <textarea id="inManual" placeholder="admin.example.com&#10;vpn.example.com&#10;old-app.github.io"></textarea>
+  <div class="row" style="margin-top:10px"><button class="btn ghost" id="btnManual" type="button" data-i18n="manualBtn"></button></div>
+ </div>
+</section>
+
+<section class="card">
+ <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#ffb648" stroke-width="2"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/><path d="M9 12l2 2 4-4"/></svg><span data-i18n="hostsT"></span></h2>
+ <p class="hint" data-i18n="hostsHint"></p>
+ <div class="row">
+  <div style="flex:2 1 200px"><label class="fl" for="inFilter" data-i18n="filter"></label><input id="inFilter" class="ltr" autocomplete="off"></div>
+  <div><label class="fl" for="selStatus" data-i18n="statusF"></label>
+   <select id="selStatus"><option value="all" data-i18n="all"></option><option value="alive" data-i18n="alive"></option><option value="dead" data-i18n="dead"></option><option value="dangling" data-i18n="dangling"></option><option value="sensitive" data-i18n="sensitive"></option><option value="new" data-i18n="newH"></option><option value="unknown" data-i18n="stUnknown"></option><option value="error" data-i18n="stError"></option></select></div>
+  <div><label class="fl" for="selSort" data-i18n="sort"></label>
+   <select id="selSort"><option value="risk" data-i18n="sortRisk"></option><option value="name" data-i18n="sortName"></option><option value="expiry" data-i18n="sortExpiry"></option></select></div>
+ </div>
+ <div class="tblwrap" style="margin-top:14px" tabindex="0"><table>
+  <thead><tr>
+   <th data-i18n="thHost"></th><th data-i18n="thStatus"></th><th data-i18n="thDns"></th><th data-i18n="thCert"></th><th data-i18n="thRisk"></th><th data-i18n="thWhy"></th>
+  </tr></thead>
+  <tbody id="hostBody"></tbody>
+ </table></div>
+ <p class="note" id="hostNote"></p>
+</section>
+
+<section class="card">
+ <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#3ddc97" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M8 15h4"/></svg><span data-i18n="certT"></span></h2>
+ <p class="hint" data-i18n="certHint"></p>
+ <div id="certBox"></div>
+</section>
+
+<section class="card">
+ <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#38e1c6" stroke-width="2"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 21h16"/></svg><span data-i18n="expT"></span></h2>
+ <div class="row">
+  <button class="btn" id="btnCsv" type="button" data-i18n="expCsv"></button>
+  <button class="btn ghost" id="btnJson" type="button" data-i18n="expJson"></button>
+  <button class="btn ghost" id="btnWatch" type="button" data-i18n="watch"></button>
+ </div>
+ <p class="note" id="expNote" aria-live="polite"></p>
+ <p class="note" data-i18n="methodNote"></p>
+</section>
+
+<section class="card">
+ <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#9fb0d8" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg><span data-i18n="logT"></span></h2>
+ <div class="log" id="log"></div>
+</section>
+
+<footer>
+ <div data-i18n="footCredit"></div>
+ <div><span data-i18n="contact"></span>:
+  <a href="https://instagram.com/hd34" target="_blank" rel="noopener">Instagram @hd34</a> ·
+  <a href="tel:+17633422732" dir="ltr">+17633422732</a> ·
+  <a href="tel:+447576061496" dir="ltr">+447576061496</a>
+ </div>
+</footer>
+</div>
+
+<button id="sabBtn" type="button" aria-label="Sabouna AI" aria-expanded="false" aria-controls="sabPanel">
+ <span class="eye l"><span class="pupil"></span></span>
+ <span class="eye r"><span class="pupil"></span></span>
+ <span class="smile"></span>
+</button>
+<div id="sabPanel" role="dialog" aria-label="Sabouna AI">
+ <div class="hd"><span>🔴 <span data-i18n="sabName"></span></span><button id="sabClose" type="button" aria-label="Close">✕</button></div>
+ <div id="sabMsgs"></div>
+ <div class="chips" id="sabChips"></div>
+ <form id="sabForm"><input id="sabIn" aria-label="Ask Sabouna" autocomplete="off"><button class="btn" type="submit" data-i18n="send"></button></form>
+</div>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let lang="ar";
+const I18N={
+ar:{title:"رادار سطح الهجوم والشهادات",subtitle:"اكتشاف النطاقات الفرعية من سجلات شفافية الشهادات + فحص DNS حي + مخاطر الاستيلاء وانتهاء الشهادات",
+credit:"المبرمج مرتضى / Programmer Mortada",dash:"لوحة التحكم الحية",dashHint:"مؤشرات حقيقية محسوبة من بيانات الفحص الفعلية: سجلات شفافية الشهادات (CertSpotter) وفحص DNS حي عبر Cloudflare DoH. لا بيانات وهمية — قبل أول فحص تبقى المؤشرات صفراً بصدق.",
+chExpiry:"شهادات حسب قرب الانتهاء",chRisk:"المضيفون حسب درجة الخطورة",
+scanT:"فحص نطاق حقيقي",scanHint:"أدخل نطاقاً تملكه أو مصرّحاً بفحصه. نجلب الشهادات غير المنتهية المعروفة لدى CertSpotter له ولنطاقاته الفرعية من سجلات شفافية الشهادات العامة (مع ترقيم الصفحات حتى حد معلن)، ثم نفحص كل مضيف مكتشف حياً في DNS. الفحص دفاعي وقراءة فقط: لا مسح منافذ ولا محاولات دخول.",
+domain:"النطاق",cap:"حد فحص DNS (مضيف)",scan:"ابدأ الفحص الحي",example:"جرّب example.com",
+manual:"أو الصق قائمة مضيفين من عندك (سطر لكل مضيف) لفحص DNS والمخاطر فقط — مفيد إذا بلغت خدمة الشهادات حدّها",
+manualBtn:"افحص القائمة في DNS",
+hostsT:"المضيفون المكتشفون",hostsHint:"الحالة من DNS الحي: حي = له عنوان فعلي، ميت = NXDOMAIN أو بلا عنوان، معلّق = CNAME يشير لخدمة سحابية معروفة بلا عنوان خلفه (خطر استيلاء محتمل يحتاج مراجعة، ليس إثبات استيلاء).",
+filter:"بحث في المضيفين",statusF:"تصفية الحالة",all:"الكل",alive:"حي",dead:"ميت",dangling:"معلّق (خطر استيلاء)",sensitive:"حسّاس الاسم",newH:"جديد منذ آخر فحص",
+sort:"الترتيب",sortRisk:"الأعلى خطورة",sortName:"الاسم",sortExpiry:"أقرب انتهاء شهادة",
+thHost:"المضيف",thStatus:"الحالة",thDns:"DNS الحي",thCert:"أحدث شهادة تنتهي",thRisk:"الخطورة",thWhy:"الأسباب",
+certT:"تحليل الشهادات",certHint:"من بيانات الشهادات الفعلية المسترجعة: جهات الإصدار، الشهادات الملغاة، الشاملة (Wildcard)، وأقرب انتهاءات تحتاج تجديداً.",
+expT:"تصدير ومراقبة",expCsv:"تصدير CSV",expJson:"تصدير JSON",watch:"حفظ لقطة مراقبة (لكشف الجديد لاحقاً)",
+methodNote:"<b>المنهجية بصدق:</b> اكتشاف النطاقات الفرعية من شفافية الشهادات يرى فقط المضيفين على شهادات غير منتهية معروفة لدى CertSpotter — مضيفون بشهادات منتهية أو بلا شهادات لا يظهرون هنا. وكشف المعلّق يرى فقط CNAME بلا عنوان؛ خدمة تحلّ DNS وتخدم صفحة 404 قد تخفي استيلاءً لا نراه. خدمة CertSpotter المجانية محدودة المعدل (نحو 10 طلبات/ساعة لكل IP)؛ عند بلوغ الحد نعرض الخطأ كما هو ونقترح القائمة اليدوية. درجة الخطورة استدلالية شفافة بأسباب معلنة، و«معلّق» يعني راجعْه لا أنه مُستولى عليه. لا يغادر جهازك إلا اسم النطاق إلى CertSpotter وأسماء المضيفين إلى Cloudflare DoH.",
+logT:"سجل الأحداث",footCredit:"صُنع بواسطة المبرمج مرتضى / Programmer Mortada",contact:"تواصل",sabName:"صابونة AI",send:"إرسال",
+kHosts:"مضيف مكتشف",kAlive:"حي في DNS",kDead:"ميت / NXDOMAIN",kDangling:"معلّق — خطر استيلاء",kSensitive:"حسّاس الاسم",kCerts:"شهادة مسترجعة",kExpiring:"تنتهي خلال 30 يوماً",kNew:"جديد منذ آخر فحص",
+vEmpty:"لا فحص بعد. أدخل نطاقاً واضغط «ابدأ الفحص الحي» — ستظهر هنا خلاصة سطح الهجوم الحقيقية.",
+vScanning:"جارٍ الفحص الحي…",
+stAlive:"حي",stDead:"ميت",stDangling:"معلّق",stUnknown:"غير مفحوص",stError:"خطأ DNS",
+whySensitive:"اسم حسّاس",whyExpired:"شهادة منتهية",newBadge:"جديد",watchManual:"لقطة المراقبة متاحة لفحص النطاق فقط، لا للقائمة اليدوية.",watchFail:"فشل حفظ اللقطة في متصفحك (وضع خاص أو امتلاء) — لم تُحفظ.",expDone:"تم التصدير.",dropped:n=>"تُخطّي "+n+" سطراً غير صالح أو مكرراً.",truncated:"وصلنا حد صفحات الشهادات المعلن — النتائج قد تكون ناقصة لنطاق ضخم.",emptyScan:"لم تُوجد شهادات غير منتهية لهذا النطاق لدى CertSpotter — هذا لا يعني غياب مضيفين.",unchecked:(u,e)=>"تنبيه: "+u+" مضيفاً غير مفحوص و"+e+" خطأ DNS — الحكم لا يشملهم.",whyDangling:"CNAME لخدمة سحابية بلا عنوان",whyDead:"ميت لكن شهادته حية",whyExpiring:"شهادة تنتهي قريباً",whyNew:"جديد منذ آخر فحص",whyWildcard:"مغطى بشهادة شاملة",
+noHosts:"لا مضيفين بعد — شغّل فحصاً أولاً.",noMatch:"لا مضيفين يطابقون التصفية الحالية.",
+showing:(a,b)=>"عرض "+a+" من "+b+" مضيفاً.",
+certEmpty:"لا شهادات بعد — شغّل فحص نطاق أولاً (القائمة اليدوية لا تجلب شهادات).",
+issuers:"جهات الإصدار",revoked:"شهادات ملغاة",wild:"شهادات شاملة Wildcard",soonest:"أقرب انتهاءات الشهادات",daysLeft:d=>d<0?("منتهية منذ "+Math.abs(d)+" يوم"):(d+" يوم متبقٍ"),
+scanDone:(h,c)=>"اكتمل الفحص: "+h+" مضيفاً من "+c+" شهادة.",
+dnsProgress:(a,b)=>"فحص DNS الحي: "+a+" / "+b,
+errDomain:"أدخل نطاقاً صحيحاً مثل example.com (بدون http وبدون مسار).",
+errRate:"بلغت خدمة CertSpotter حدّها المجاني مؤقتاً (429). انتظر قليلاً أو استخدم القائمة اليدوية لفحص DNS الآن.",
+errFetch:"تعذّر جلب بيانات الشهادات: ",
+errManual:"الصق مضيفاً واحداً صحيحاً على الأقل (سطر لكل مضيف).",
+watchSaved:d=>"حُفظت لقطة مراقبة لـ "+d+" — الفحص القادم سيعلّم المضيفين الجدد.",
+watchNone:"لا نتائج لحفظها بعد — شغّل فحصاً أولاً.",
+capped:(n,cap)=>"وُجد "+n+" مضيفاً؛ فُحص في DNS أول "+cap+" (الأعلى حساسية أولاً) حسب الحد المختار. الباقي موسوم «غير مفحوص».",
+expNone:"لا نتائج للتصدير بعد.",
+logScan:d=>"بدأ فحص "+d,logCerts:n=>"استرُجعت "+n+" شهادة من شفافية الشهادات",logDns:n=>"اكتمل فحص DNS لـ "+n+" مضيفاً",logManual:n=>"فحص قائمة يدوية: "+n+" مضيفاً",logErr:m=>"خطأ: "+m,
+sabHello:"أهلاً! أنا صابونة AI 🔴 اسألني عن هذا المشروع، أو عن نتائج فحصك الحالية، أو أي سؤال عام.",
+sabPh:"اسأل صابونة…",thinking:"صابونة تفكّر…",unavail:"خدمة صابونة غير متاحة حالياً. جرّب بعد قليل — أسئلة المشروع والبيانات ما تزال تُجاب محلياً.",
+chips:["ما هذا المشروع؟","كيف أفحص نطاقي؟","ماذا تعني مؤشرات اللوحة؟","لخّص نتائج فحصي"]},
+en:{title:"Attack Surface & Certificate Radar",subtitle:"Subdomain discovery from Certificate Transparency + live DNS checks + takeover & expiry risk",
+credit:"المبرمج مرتضى / Programmer Mortada",dash:"Live Dashboard",dashHint:"Real indicators computed from actual scan data: Certificate Transparency records (CertSpotter) and live DNS checks via Cloudflare DoH. No fake data — before the first scan the indicators honestly stay at zero.",
+chExpiry:"Certificates by expiry proximity",chRisk:"Hosts by risk score",
+scanT:"Scan a real domain",scanHint:"Enter a domain you own or are authorized to assess. We fetch the non-expired certificates CertSpotter knows for it and its subdomains from public Certificate Transparency logs (paginated up to a stated cap), then check each discovered host live in DNS. Defensive and read-only: no port scanning, no login attempts.",
+domain:"Domain",cap:"DNS check cap (hosts)",scan:"Start live scan",example:"Try example.com",
+manual:"Or paste your own host list (one per line) for DNS + risk checks only — handy if the certificate service hits its rate limit",
+manualBtn:"Check list in DNS",
+hostsT:"Discovered hosts",hostsHint:"Status from live DNS: alive = has a real address, dead = NXDOMAIN or no address, dangling = CNAME pointing at a known cloud service with no address behind it (possible takeover risk to review, not proof of takeover).",
+filter:"Search hosts",statusF:"Status filter",all:"All",alive:"Alive",dead:"Dead",dangling:"Dangling (takeover risk)",sensitive:"Sensitive name",newH:"New since last scan",
+sort:"Sort",sortRisk:"Highest risk",sortName:"Name",sortExpiry:"Soonest cert expiry",
+thHost:"Host",thStatus:"Status",thDns:"Live DNS",thCert:"Latest cert expires",thRisk:"Risk",thWhy:"Reasons",
+certT:"Certificate analysis",certHint:"From the actual retrieved certificates: issuers, revoked certificates, wildcards, and the soonest expiries needing renewal.",
+expT:"Export & monitoring",expCsv:"Export CSV",expJson:"Export JSON",watch:"Save watch snapshot (detect new hosts later)",
+methodNote:"<b>Honest methodology:</b> CT-based discovery only sees hosts on non-expired certificates known to CertSpotter — hosts with expired or no certificates will not appear. Dangling detection only sees a CNAME with no address; a service that resolves DNS and serves a 404 page can hide a takeover we cannot see. The free CertSpotter service is rate-limited (~10 requests/hour per IP); when limited we show the error as-is and suggest the manual list. Risk scores are transparent heuristics with stated reasons, and “dangling” means review it, not that it is taken over. Only the domain name goes to CertSpotter and hostnames to Cloudflare DoH.",
+logT:"Event log",footCredit:"Built by المبرمج مرتضى / Programmer Mortada",contact:"Contact",sabName:"Sabouna AI",send:"Send",
+kHosts:"Hosts discovered",kAlive:"Alive in DNS",kDead:"Dead / NXDOMAIN",kDangling:"Dangling — takeover risk",kSensitive:"Sensitive names",kCerts:"Certificates retrieved",kExpiring:"Expiring within 30 days",kNew:"New since last scan",
+vEmpty:"No scan yet. Enter a domain and press “Start live scan” — a real attack-surface summary will appear here.",
+vScanning:"Live scan running…",
+stAlive:"Alive",stDead:"Dead",stDangling:"Dangling",stUnknown:"Not checked",stError:"DNS error",
+whySensitive:"Sensitive name",whyExpired:"Certificate expired",newBadge:"NEW",watchManual:"Watch snapshots are for domain scans only, not manual lists.",watchFail:"Saving the snapshot failed in your browser (private mode or full storage) — it was not saved.",expDone:"Exported.",dropped:n=>"Skipped "+n+" invalid or duplicate line(s).",truncated:"Reached the stated certificate-page cap — results may be incomplete for a huge domain.",emptyScan:"No non-expired certificates found for this domain at CertSpotter — that does not mean no hosts exist.",unchecked:(u,e)=>"Note: "+u+" host(s) unchecked and "+e+" DNS error(s) — the verdict does not cover them.",whyDangling:"CNAME to cloud service, no address",whyDead:"Dead but cert still valid",whyExpiring:"Cert expiring soon",whyNew:"New since last scan",whyWildcard:"Covered by wildcard cert",
+noHosts:"No hosts yet — run a scan first.",noMatch:"No hosts match the current filter.",
+showing:(a,b)=>"Showing "+a+" of "+b+" hosts.",
+certEmpty:"No certificates yet — run a domain scan first (the manual list does not fetch certificates).",
+issuers:"Issuers",revoked:"Revoked certificates",wild:"Wildcard certificates",soonest:"Soonest certificate expiries",daysLeft:d=>d<0?("expired "+Math.abs(d)+" days ago"):(d+" days left"),
+scanDone:(h,c)=>"Scan complete: "+h+" hosts from "+c+" certificates.",
+dnsProgress:(a,b)=>"Live DNS checks: "+a+" / "+b,
+errDomain:"Enter a valid domain like example.com (no http, no path).",
+errRate:"CertSpotter's free rate limit was hit (429). Wait a little, or use the manual list for DNS checks now.",
+errFetch:"Could not fetch certificate data: ",
+errManual:"Paste at least one valid host (one per line).",
+watchSaved:d=>"Watch snapshot saved for "+d+" — the next scan will flag new hosts.",
+watchNone:"No results to save yet — run a scan first.",
+capped:(n,cap)=>"Found "+n+" hosts; DNS-checked the first "+cap+" (most sensitive first) per the chosen cap. The rest are marked “not checked”.",
+expNone:"No results to export yet.",
+logScan:d=>"Scan started for "+d,logCerts:n=>"Retrieved "+n+" certificates from CT logs",logDns:n=>"DNS checks complete for "+n+" hosts",logManual:n=>"Manual list check: "+n+" hosts",logErr:m=>"Error: "+m,
+sabHello:"Hi! I'm Sabouna AI 🔴 Ask me about this project, your current scan results, or anything general.",
+sabPh:"Ask Sabouna…",thinking:"Sabouna is thinking…",unavail:"Sabouna service is unavailable right now. Try again shortly — project and data questions still answer locally.",
+chips:["What is this project?","How do I scan my domain?","What do the dashboard indicators mean?","Summarize my scan results"]}
+};
+const t=()=>I18N[lang];
+
+/* ---------- pure logic (tested) ---------- */
+function parseDomain(raw){
+  let s=String(raw||"").trim().toLowerCase();
+  s=s.replace(/^https?:\/\//,"").replace(/[?#].*$/,"").replace(/\/.*$/,"").replace(/:\d+$/,"").replace(/^\*\./,"").replace(/\.$/,"");
+  if(!/^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/.test(s))return null;
+  return s;
+}
+const SENSITIVE={admin:35,vpn:35,internal:35,backup:32,db:30,database:30,jenkins:32,gitlab:30,git:24,dev:26,staging:26,stage:26,test:22,old:24,legacy:24,mail:20,ftp:28,remote:30,citrix:32,owa:28,sharepoint:24,portal:18,intranet:30,private:30,secret:32,api:14,auth:24,sso:26,login:20,panel:28,cpanel:30,webmail:22,monitor:20,grafana:26,kibana:26,phpmyadmin:35,mysql:30,redis:30,elastic:26,jenkins2:32};
+function sensitiveHits(host){
+  const labels=host.split(".").slice(0,-2).join(".").split(/[-_.]/).filter(Boolean);
+  let best=0,hits=[];
+  for(const w of labels){const base=w.replace(/\d+$/,"");if(SENSITIVE[base]){hits.push(base);best=Math.max(best,SENSITIVE[base]);}}
+  return{score:best,hits};
+}
+const DANGLING_SUFFIXES=["github.io","herokuapp.com","herokudns.com","s3.amazonaws.com","s3-website","azurewebsites.net","cloudapp.net","cloudapp.azure.com","trafficmanager.net","blob.core.windows.net","firebaseapp.com","web.app","netlify.app","vercel.app","pages.dev","surge.sh","bitbucket.io","ghost.io","wordpress.com","shopify.com","myshopify.com","zendesk.com","freshdesk.com","helpscoutdocs.com","readme.io","gitbook.io","notion.site","webflow.io","squarespace.com","wixsite.com","pantheonsite.io","wpengine.com","acquia-sites.com","fastly.net","unbouncepages.com","hubspot.net","hs-sites.com","cargocollective.com","tumblr.com","typepad.com","smugmug.com","strikingly.com","tilda.ws","campaign-archive.com","gitlab.io","elasticbeanstalk.com","cloudfront.net","appspot.com","readthedocs.io","azureedge.net","amplifyapp.com","storage.googleapis.com"];
+function danglingService(cname){
+  if(!cname)return null;
+  const c=cname.toLowerCase().replace(/\.$/,"");
+  if(/(^|\.)s3-website(?:[.-][a-z0-9-]+)?\.amazonaws\.com$/.test(c))return "s3-website.amazonaws.com";
+  for(const suf of DANGLING_SUFFIXES){if(suf==="s3-website")continue;if(c===suf||c.endsWith("."+suf))return suf;}
+  return null;
+}
+function expiryBucket(days){if(days<0)return"expired";if(days<=30)return"le30";if(days<=90)return"le90";if(days<=365)return"le365";return"gt365";}
+function daysUntil(iso,now){return Math.floor((new Date(iso).getTime()-(now||Date.now()))/86400000);}
+function riskScore(h){
+  let s=0;const why=[];
+  const sens=sensitiveHits(h.host);
+  if(sens.score){s+=sens.score;why.push("sensitive");}
+  if(h.status==="dangling"){s+=45;why.push("dangling");}
+  if(h.status==="dead"&&h.certDays!=null&&h.certDays>=0){s+=15;why.push("dead");}
+  if(h.certDays!=null&&h.certDays<0){s+=20;why.push("expired");}
+  else if(h.certDays!=null&&h.certDays<=30){s+=18;why.push("expiring");}
+  if(h.isNew){s+=12;why.push("new");}
+  if(h.wildcard){s+=5;why.push("wildcard");}
+  return{score:Math.min(100,s),why,sensHits:sens.hits};
+}
+function normalizeHosts(list,domain){
+  const seen=new Map();
+  for(const raw of list){
+    let h=String(raw||"").trim().toLowerCase().replace(/\.$/,"");
+    let wild=false;
+    if(h.startsWith("*.")){wild=true;h=h.slice(2);}
+    if(!/^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/.test(h))continue;
+    if(domain&&h!==domain&&!h.endsWith("."+domain))continue;
+    const prev=seen.get(h);
+    if(prev){prev.wildcard=prev.wildcard||wild;}
+    else seen.set(h,{host:h,wildcard:wild});
+  }
+  return[...seen.values()];
+}
+function certStats(certs,now){
+  const buckets={expired:0,le30:0,le90:0,le365:0,gt365:0};
+  let revoked=0,wild=0,expiring30=0;
+  const issuers={};
+  for(const c of certs){
+    const d=daysUntil(c.not_after,now);
+    if(!isFinite(d))continue;
+    buckets[expiryBucket(d)]++;
+    if(d>=0&&d<=30&&!c.revoked)expiring30++;
+    if(c.revoked)revoked++;
+    if((c.dns_names||[]).some(n=>n.startsWith("*.")))wild++;
+    const iss=(c.issuer&&c.issuer.name)||"—";
+    issuers[iss]=(issuers[iss]||0)+1;
+  }
+  return{buckets,revoked,wild,expiring30,issuers};
+}
+window.__test={parseDomain,sensitiveHits,danglingService,expiryBucket,daysUntil,riskScore,normalizeHosts,certStats};
+
+/* ---------- state ---------- */
+let state={domain:"",hosts:[],certs:[],scanned:false,scanning:false};
+function logEv(msg){
+  const el=document.createElement("div");
+  const time=new Date().toLocaleTimeString(lang==="ar"?"ar-EG":"en-GB",{hour12:false});
+  el.innerHTML="<time>"+esc(time)+"</time>"+esc(msg);
+  $("log").prepend(el);
+}
+function prevSnapshot(domain){
+  try{const raw=localStorage.getItem("asr-watch-"+domain);return raw?new Set(JSON.parse(raw)):null;}catch(e){return null;}
+}
+
+/* ---------- live data ---------- */
+async function fetchT(url,opts,ms){
+  const ctl=new AbortController();const timer=setTimeout(()=>ctl.abort(),ms||12000);
+  try{return await fetch(url,{...(opts||{}),signal:ctl.signal});}finally{clearTimeout(timer);}
+}
+async function fetchCerts(domain){
+  const all=[];let after=null,truncated=false;
+  for(let page=0;page<10;page++){
+    let url="https://api.certspotter.com/v1/issuances?domain="+encodeURIComponent(domain)+"&include_subdomains=true&expand=dns_names&expand=issuer";
+    if(after)url+="&after="+encodeURIComponent(after);
+    const r=await fetchT(url,{headers:{"Accept":"application/json"}},20000);
+    if(r.status===429)throw new Error("RATE");
+    if(!r.ok)throw new Error("HTTP "+r.status);
+    const data=await r.json();
+    if(!Array.isArray(data))throw new Error("bad response");
+    if(!data.length)break;
+    all.push(...data);
+    after=data[data.length-1].id;
+    if(page===9)truncated=true;
+  }
+  all.truncated=truncated;
+  return all;
+}
+async function dnsCheck(host){
+  const q=async type=>{
+    const r=await fetchT("https://cloudflare-dns.com/dns-query?name="+encodeURIComponent(host)+"&type="+type,{headers:{"Accept":"application/dns-json"}},10000);
+    if(!r.ok)throw new Error("HTTP "+r.status);
+    return r.json();
+  };
+  const a=await q("A");
+  if(a.Status!==0&&a.Status!==3)return{status:"error",addrs:[],cname:null,svc:null,rcode:a.Status};
+  const answers=a.Answer||[];
+  const cnames=answers.filter(x=>x.type===5).map(x=>x.data.replace(/\.$/,""));
+  let addrs=answers.filter(x=>x.type===1).map(x=>x.data);
+  if(!addrs.length&&a.Status!==3){
+    const aaaa=await q("AAAA");
+    if(aaaa.Status!==0&&aaaa.Status!==3)return{status:"error",addrs:[],cname:cnames.length?cnames[cnames.length-1]:null,svc:null,rcode:aaaa.Status};
+    addrs=(aaaa.Answer||[]).filter(x=>x.type===28).map(x=>x.data);
+    for(const x of (aaaa.Answer||[]))if(x.type===5&&!cnames.includes(x.data.replace(/\.$/,"")))cnames.push(x.data.replace(/\.$/,""));
+  }
+  const cname=cnames.length?cnames[cnames.length-1]:null;
+  const svc=danglingService(cname);
+  let status;
+  if(addrs.length)status="alive";
+  else if(cname&&svc)status="dangling";
+  else status="dead";
+  return{status,addrs,cname,svc,rcode:a.Status};
+}
+async function runDns(hosts,cap){
+  const sorted=[...hosts].sort((x,y)=>sensitiveHits(y.host).score-sensitiveHits(x.host).score);
+  const todo=sorted.slice(0,cap);
+  let done=0,idx=0;
+  $("prog").classList.add("on");
+  async function worker(){
+    while(idx<todo.length){
+      const h=todo[idx++];
+      try{Object.assign(h,await dnsCheck(h.host));}
+      catch(e){h.status="error";h.addrs=[];h.cname=null;}
+      const rr=riskScore(h);h.risk=rr.score;h.why=rr.why;
+      done++;
+      const pct=Math.round(done/todo.length*100);
+      $("progBar").style.width=pct+"%";$("prog").setAttribute("aria-valuenow",pct);
+      $("scanNote").textContent=t().dnsProgress(done,todo.length);
+      if(done%25===0||done===todo.length){renderKpis();renderCharts();renderHosts();}
+    }
+  }
+  await Promise.all(Array.from({length:Math.min(8,todo.length||1)},worker));
+  $("prog").classList.remove("on");$("progBar").style.width="0";
+  return todo.length;
+}
+function finalizeHosts(hosts,domain){
+  const prev=domain?prevSnapshot(domain):null;
+  for(const h of hosts){
+    h.isNew=prev?(!prev.has(h.host)):false;
+    const r=riskScore(h);h.risk=r.score;h.why=r.why;
+  }
+}
+async function scanDomain(){
+  if(state.scanning)return;
+  const domain=parseDomain($("inDomain").value);
+  if(!domain){$("scanNote").textContent=t().errDomain;return;}
+  $("inDomain").value=domain;
+  state={domain:"",hosts:[],certs:[],scanned:false,scanning:true};
+  $("inFilter").value="";$("selStatus").value="all";renderAll();
+  setBusy(true);
+  $("verdictTxt").textContent=t().vScanning;$("scanNote").textContent=t().vScanning;
+  logEv(t().logScan(domain));
+  try{
+    const certs=await fetchCerts(domain);
+    logEv(t().logCerts(certs.length));
+    const names=[];const latestCert={};
+    for(const c of certs){
+      for(const n of (c.dns_names||[])){
+        names.push(n);
+        const clean=n.replace(/^\*\./,"").toLowerCase();
+        if(!latestCert[clean]||new Date(c.not_after)>new Date(latestCert[clean]))latestCert[clean]=c.not_after;
+      }
+    }
+    let hosts=normalizeHosts(names,domain).map(h=>({...h,status:"unknown",addrs:[],cname:null,
+      certExpiry:latestCert[h.host]||null,certDays:latestCert[h.host]?daysUntil(latestCert[h.host]):null}));
+    const hostCapNote=hosts.length>5000;hosts=hosts.slice(0,5000);
+    const cap=parseInt($("selCap").value,10);
+    state={domain,hosts,certs,scanned:true,scanning:true};
+    finalizeHosts(hosts,domain);renderAll();
+    const checked=await runDns(hosts,cap);
+    logEv(t().logDns(checked));
+    finalizeHosts(hosts,domain);
+    $("scanNote").textContent=(!certs.length?t().emptyScan+" ":"")+(hosts.length>cap?t().capped(hosts.length,cap):t().scanDone(hosts.length,certs.length))+(certs.truncated?" "+t().truncated:"")+(hostCapNote?" (5000)":"");
+  }catch(e){
+    const msg=e.message==="RATE"?t().errRate:t().errFetch+e.message;
+    $("scanNote").textContent=msg;logEv(t().logErr(msg));
+  }finally{
+    state.scanning=false;setBusy(false);renderAll();
+  }
+}
+function setBusy(b){["btnScan","btnManual","btnExample","btnCsv","btnJson","btnWatch"].forEach(id=>$(id).disabled=b);}
+async function scanManual(){
+  if(state.scanning)return;
+  const lines=$("inManual").value.split(/[\s,;]+/).filter(Boolean)
+    .map(x=>x.replace(/^https?:\/\//i,"").replace(/[/?#].*$/,"").replace(/:\d+$/,""));
+  let hosts=normalizeHosts(lines,null).map(h=>({...h,status:"unknown",addrs:[],cname:null,certExpiry:null,certDays:null}));
+  if(!hosts.length){$("scanNote").textContent=t().errManual;return;}
+  const dropped=lines.length-hosts.length;
+  hosts=hosts.slice(0,5000);
+  setBusy(true);$("inFilter").value="";$("selStatus").value="all";
+  $("verdictTxt").textContent=t().vScanning;
+  logEv(t().logManual(hosts.length));
+  state={domain:"",hosts,certs:[],scanned:true,scanning:true};
+  finalizeHosts(hosts,"");renderAll();
+  try{
+    const cap=parseInt($("selCap").value,10);
+    const checked=await runDns(hosts,cap);
+    logEv(t().logDns(checked));
+    finalizeHosts(hosts,"");
+    $("scanNote").textContent=(hosts.length>cap?t().capped(hosts.length,cap):t().scanDone(hosts.length,0))+(dropped>0?" "+t().dropped(dropped):"");
+  }finally{state.scanning=false;setBusy(false);renderAll();}
+}
+
+/* ---------- rendering ---------- */
+function kpiData(){
+  const H=state.hosts,cs=certStats(state.certs);
+  return[
+   {v:H.length,l:t().kHosts,pct:H.length?100:0,cls:""},
+   {v:H.filter(h=>h.status==="alive").length,l:t().kAlive,pct:H.length?H.filter(h=>h.status==="alive").length/H.length*100:0,cls:"good"},
+   {v:H.filter(h=>h.status==="dead").length,l:t().kDead,pct:H.length?H.filter(h=>h.status==="dead").length/H.length*100:0,cls:"warn"},
+   {v:H.filter(h=>h.status==="dangling").length,l:t().kDangling,pct:H.length?H.filter(h=>h.status==="dangling").length/H.length*100:0,cls:H.some(h=>h.status==="dangling")?"bad":"good"},
+   {v:H.filter(h=>sensitiveHits(h.host).score>0).length,l:t().kSensitive,pct:H.length?H.filter(h=>sensitiveHits(h.host).score>0).length/H.length*100:0,cls:"warn"},
+   {v:state.certs.length,l:t().kCerts,pct:state.certs.length?100:0,cls:""},
+   {v:cs.expiring30,l:t().kExpiring,pct:state.certs.length?cs.expiring30/state.certs.length*100:0,cls:cs.expiring30?"warn":"good"},
+   {v:H.filter(h=>h.isNew).length,l:t().kNew,pct:H.length?H.filter(h=>h.isNew).length/H.length*100:0,cls:""}
+  ];
+}
+function renderKpis(){
+  $("kpis").innerHTML=kpiData().map(k=>'<div class="kpi '+k.cls+'"><div class="v">'+k.v+'</div><div class="l">'+esc(k.l)+'</div><div class="bar"><i style="width:'+Math.min(100,k.pct)+'%"></i></div></div>').join("");
+  const H=state.hosts;
+  if(!state.scanned){$("verdictTxt").textContent=t().vEmpty;$("verdict").querySelector(".dot").style.background="var(--mut)";return;}
+  if(state.scanning)return;
+  const dang=H.filter(h=>h.status==="dangling").length,alive=H.filter(h=>h.status==="alive").length;
+  const unchecked=H.filter(h=>h.status==="unknown").length,errs=H.filter(h=>h.status==="error").length;
+  if(!H.length){$("verdictTxt").textContent=t().emptyScan;$("verdict").querySelector(".dot").style.background="var(--mut)";return;}
+  const sensAlive=H.filter(h=>h.status==="alive"&&sensitiveHits(h.host).score>=26).length;
+  const cs=certStats(state.certs);
+  const dot=$("verdict").querySelector(".dot");
+  let msg;
+  if(lang==="ar"){
+    msg="سطح الهجوم: "+H.length+" مضيفاً ("+alive+" حياً في DNS)"+(state.certs.length?(" من "+state.certs.length+" شهادة"):"")+". ";
+    msg+=dang?("⚠ "+dang+" مضيفاً معلّقاً بخطر استيلاء محتمل — راجعها أولاً. "):"لا مضيفين معلّقين مكتشفين. ";
+    if(sensAlive)msg+=sensAlive+" مضيفاً حسّاس الاسم وحيّاً (admin/vpn/dev…) — تأكد من حمايته. ";
+    if(cs.expiring30)msg+=cs.expiring30+" شهادة تنتهي خلال 30 يوماً — جدّدها قبل الانقطاع.";
+  }else{
+    msg="Attack surface: "+H.length+" hosts ("+alive+" alive in DNS)"+(state.certs.length?(" from "+state.certs.length+" certificates"):"")+". ";
+    msg+=dang?("⚠ "+dang+" dangling host(s) with possible takeover risk — review first. "):"No dangling hosts found. ";
+    if(sensAlive)msg+=sensAlive+" sensitive-named host(s) alive (admin/vpn/dev…) — make sure they are protected. ";
+    if(cs.expiring30)msg+=cs.expiring30+" certificate(s) expire within 30 days — renew before an outage.";
+  }
+  if(unchecked||errs)msg+=" "+t().unchecked(unchecked,errs);
+  $("verdictTxt").textContent=msg;
+  dot.style.background=dang?"var(--bad)":(sensAlive||cs.expiring30||unchecked||errs)?"var(--warn)":"var(--good)";
+}
+function drawBars(canvas,labels,values,colors){
+  const dpr=window.devicePixelRatio||1,W=canvas.clientWidth||520,H=240;
+  canvas.width=W*dpr;canvas.height=H*dpr;
+  const ctx=canvas.getContext("2d");ctx.scale(dpr,dpr);ctx.clearRect(0,0,W,H);
+  const max=Math.max(1,...values),padB=34,padT=22,chartH=H-padB-padT;
+  const bw=Math.min(64,(W-30)/Math.max(1,labels.length)*0.58),gap=(W-30)/Math.max(1,labels.length);
+  const rtl=document.documentElement.dir==="rtl";
+  ctx.font="12px 'Segoe UI',Tahoma,sans-serif";ctx.textAlign="center";
+  labels.forEach((lb,i)=>{
+    const slot=rtl?(labels.length-1-i):i;
+    const x=15+slot*gap+(gap-bw)/2,h=values[i]/max*chartH,y=padT+chartH-h;
+    const grad=ctx.createLinearGradient(0,y,0,Math.max(y+3,y+h));grad.addColorStop(0,colors[i]);grad.addColorStop(1,colors[i]+"55");
+    ctx.fillStyle=grad;
+    ctx.beginPath();
+    if(ctx.roundRect)ctx.roundRect(x,Math.min(y,H-padB-3),bw,Math.max(3,h),6);else ctx.rect(x,Math.min(y,H-padB-3),bw,Math.max(3,h));
+    ctx.fill();
+    ctx.fillStyle="#eef2ff";ctx.font="bold 13px 'Segoe UI',Tahoma,sans-serif";
+    ctx.fillText(String(values[i]),x+bw/2,y-6);
+    ctx.fillStyle="#9fb0d8";ctx.font="11.5px 'Segoe UI',Tahoma,sans-serif";
+    ctx.fillText(lb,x+bw/2,H-14);
+  });
+  ctx.strokeStyle="rgba(255,255,255,.16)";ctx.beginPath();ctx.moveTo(10,H-padB);ctx.lineTo(W-10,H-padB);ctx.stroke();
+}
+function renderCharts(){
+  const cs=certStats(state.certs),b=cs.buckets;
+  const el=lang==="ar"?["منتهية","≤30 يوم","31–90","91–365",">365"]:["Expired","≤30d","31–90d","91–365d",">365d"];
+  drawBars($("chExpiry"),el,[b.expired,b.le30,b.le90,b.le365,b.gt365],["#ff5d73","#ffb648","#ffd166","#38e1c6","#7c6cff"]);
+  const H=state.hosts;
+  const bands=[H.filter(h=>(h.risk||0)>=60).length,H.filter(h=>(h.risk||0)>=35&&(h.risk||0)<60).length,H.filter(h=>(h.risk||0)>=15&&(h.risk||0)<35).length,H.filter(h=>(h.risk||0)<15).length];
+  const rl=lang==="ar"?["عالية 60+","متوسطة 35+","منخفضة 15+","ضئيلة"]:["High 60+","Med 35+","Low 15+","Minimal"];
+  drawBars($("chRisk"),rl,bands,["#ff5d73","#ffb648","#ffd166","#3ddc97"]);
+}
+function statusPill(h){
+  const map={alive:["good",t().stAlive],dead:["mut",t().stDead],dangling:["bad",t().stDangling],unknown:["mut",t().stUnknown],error:["warn",t().stError]};
+  const m=map[h.status]||map.unknown;
+  return '<span class="pill '+m[0]+'">'+esc(m[1])+'</span>'+(h.isNew?' <span class="pill acc">'+esc(t().newBadge)+'</span>':"");
+}
+function whyText(h){
+  const map={sensitive:t().whySensitive,dangling:t().whyDangling,dead:t().whyDead,expiring:t().whyExpiring,expired:t().whyExpired,new:t().whyNew,wildcard:t().whyWildcard};
+  return (h.why||[]).map(w=>map[w]||w).join(" · ")||"—";
+}
+function renderHosts(){
+  const q=$("inFilter").value.trim().toLowerCase(),sf=$("selStatus").value,sort=$("selSort").value;
+  let rows=state.hosts.filter(h=>{
+    if(q&&!h.host.includes(q))return false;
+    if(sf==="all")return true;
+    if(sf==="sensitive")return sensitiveHits(h.host).score>0;
+    if(sf==="new")return h.isNew;
+    return h.status===sf;
+  });
+  rows.sort((a,b)=>sort==="name"?a.host.localeCompare(b.host)
+    :sort==="expiry"?((a.certDays==null?1e9:a.certDays)-(b.certDays==null?1e9:b.certDays))
+    :(b.risk||0)-(a.risk||0)||a.host.localeCompare(b.host));
+  const shown=rows.slice(0,400);
+  $("hostBody").innerHTML=shown.map(h=>{
+    const dns=h.status==="unknown"||h.status==="error"?"—":(h.cname?("CNAME → "+h.cname):(h.addrs&&h.addrs.length?h.addrs.join(", "):"NXDOMAIN / —"));
+    const cert=h.certExpiry?(h.certExpiry.slice(0,10)+" ("+t().daysLeft(h.certDays)+")"):"—";
+    const riskCls=(h.risk||0)>=60?"bad":(h.risk||0)>=35?"warn":(h.risk||0)>=15?"acc":"good";
+    return "<tr><td>"+esc(h.host)+"</td><td>"+statusPill(h)+'</td><td dir="ltr">'+esc(dns)+"</td><td>"+esc(cert)+'</td><td><span class="pill '+riskCls+'">'+(h.risk||0)+"</span></td><td style='white-space:normal;text-align:start'>"+esc(whyText(h))+"</td></tr>";
+  }).join("");
+  $("hostNote").textContent=!state.hosts.length?t().noHosts:(!rows.length?t().noMatch:t().showing(shown.length,rows.length));
+}
+function renderCerts(){
+  if(!state.certs.length){$("certBox").innerHTML='<p class="note">'+esc(t().certEmpty)+"</p>";return;}
+  const cs=certStats(state.certs);
+  const issuers=Object.entries(cs.issuers).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  const soonest=state.certs.filter(c=>c.not_after&&isFinite(new Date(c.not_after))).sort((a,b)=>new Date(a.not_after)-new Date(b.not_after)).slice(0,8);
+  let html='<div class="grid2"><div><label class="fl">'+esc(t().issuers)+'</label><div class="tblwrap"><table><tbody>'
+    +issuers.map(([k,v])=>"<tr><td style='direction:ltr'>"+esc(k)+"</td><td>"+v+"</td></tr>").join("")
+    +"</tbody></table></div>"
+    +'<p class="note">'+esc(t().revoked)+": <b>"+cs.revoked+"</b> · "+esc(t().wild)+": <b>"+cs.wild+"</b></p></div>";
+  html+='<div><label class="fl">'+esc(t().soonest)+'</label><div class="tblwrap"><table><tbody>'
+    +soonest.map(c=>{const d=daysUntil(c.not_after);const names=(c.dns_names||[]).slice(0,2).join(", ");
+      return "<tr><td style='direction:ltr'>"+esc(names)+"</td><td>"+esc(c.not_after.slice(0,10))+'</td><td><span class="pill '+(d<0?"bad":d<=30?"warn":"good")+'">'+esc(t().daysLeft(d))+"</span></td></tr>";}).join("")
+    +"</tbody></table></div></div></div>";
+  $("certBox").innerHTML=html;
+}
+function renderAll(){renderKpis();renderCharts();renderHosts();renderCerts();}
+
+/* ---------- export / watch ---------- */
+function download(name,content,type){
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([content],{type}));a.download=name;a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+function csvCell(v){let s=String(v==null?"":v);if(/^[=+\-@\t\r]/.test(s))s="'"+s;return /[",\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;}
+$("btnCsv").onclick=()=>{
+  if(!state.hosts.length){$("expNote").textContent=t().expNone;return;}
+  const head="host,status,dns,cname,cert_expiry,cert_days_left,risk,reasons,is_new\n";
+  const body=state.hosts.map(h=>[h.host,h.status,(h.addrs||[]).join(" "),h.cname||"",h.certExpiry||"",h.certDays==null?"":h.certDays,h.risk||0,(h.why||[]).join(";"),h.isNew?"1":"0"].map(csvCell).join(",")).join("\n");
+  download("attack-surface-"+(state.domain||"manual")+".csv",head+body,"text/csv");$("expNote").textContent=t().expDone;logEv(t().expDone+" CSV");
+};
+$("btnJson").onclick=()=>{
+  if(!state.hosts.length){$("expNote").textContent=t().expNone;return;}
+  download("attack-surface-"+(state.domain||"manual")+".json",
+    JSON.stringify({domain:state.domain,scanned_at:new Date().toISOString(),hosts:state.hosts,certificates_count:state.certs.length,cert_stats:certStats(state.certs)},null,2),"application/json");
+  $("expNote").textContent=t().expDone;logEv(t().expDone+" JSON");
+};
+$("btnWatch").onclick=()=>{
+  if(state.scanning)return;
+  if(!state.hosts.length){$("expNote").textContent=t().watchNone;return;}
+  if(!state.domain){$("expNote").textContent=t().watchManual;return;}
+  try{localStorage.setItem("asr-watch-"+state.domain,JSON.stringify(state.hosts.map(h=>h.host)));}
+  catch(e){$("expNote").textContent=t().watchFail;logEv(t().watchFail);return;}
+  $("expNote").textContent=t().watchSaved(state.domain);
+  logEv(t().watchSaved(state.domain));
+};
+$("btnScan").onclick=scanDomain;
+$("btnManual").onclick=scanManual;
+$("btnExample").onclick=()=>{$("inDomain").value="example.com";scanDomain();};
+$("inDomain").addEventListener("keydown",e=>{if(e.key==="Enter")scanDomain();});
+let filterTimer=null;
+$("inFilter").addEventListener("input",()=>{clearTimeout(filterTimer);filterTimer=setTimeout(renderHosts,150);});
+["selStatus","selSort"].forEach(id=>{$(id).addEventListener("input",renderHosts);$(id).addEventListener("change",renderHosts);});
+
+/* ---------- language ---------- */
+function applyLang(){
+  document.documentElement.lang=lang;
+  document.documentElement.dir=lang==="ar"?"rtl":"ltr";
+  document.querySelectorAll("[data-i18n]").forEach(el=>{const v=t()[el.dataset.i18n];if(typeof v==="string")el.innerHTML=v;});
+  $("langBtn").textContent=lang==="ar"?"English":"العربية";
+  $("sabIn").placeholder=t().sabPh;
+  renderChips();renderAll();
+}
+$("langBtn").onclick=()=>{lang=lang==="ar"?"en":"ar";applyLang();};
+let resizeTimer=null;window.addEventListener("resize",()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(renderCharts,150);});
+
+/* ---------- Sabouna assistant ---------- */
+const sabHistory=[];
+function sabMsg(text,who){
+  const d=document.createElement("div");d.className="msg "+who;d.textContent=text;
+  $("sabMsgs").appendChild(d);$("sabMsgs").scrollTop=$("sabMsgs").scrollHeight;return d;
+}
+function renderChips(){
+  $("sabChips").innerHTML="";
+  t().chips.forEach(c=>{
+    const b=document.createElement("button");b.type="button";b.className="chip";b.textContent=c;
+    b.onclick=()=>askSab(c);$("sabChips").appendChild(b);
+  });
+}
+function localAnswer(q){
+  const s=q.toLowerCase(),H=state.hosts;
+  const summary=()=>{
+    if(!H.length)return lang==="ar"?"لا توجد نتائج فحص بعد — أدخل نطاقاً واضغط «ابدأ الفحص الحي» أولاً.":"No scan results yet — enter a domain and press “Start live scan” first.";
+    const dang=H.filter(h=>h.status==="dangling"),alive=H.filter(h=>h.status==="alive").length;
+    const top=[...H].sort((a,b)=>(b.risk||0)-(a.risk||0)).slice(0,3);
+    if(lang==="ar")return "نتائج فحصك: "+H.length+" مضيفاً، "+alive+" حياً، "+dang.length+" معلّقاً بخطر استيلاء، "+state.certs.length+" شهادة. أعلى خطورة: "+top.map(h=>h.host+" ("+(h.risk||0)+")").join("، ")+".";
+    return "Your scan: "+H.length+" hosts, "+alive+" alive, "+dang.length+" dangling with takeover risk, "+state.certs.length+" certificates. Highest risk: "+top.map(h=>h.host+" ("+(h.risk||0)+")").join(", ")+".";
+  };
+  if(/لخّص نتائج|لخص نتائج|نتائج فحصي|summary of my|my scan results|summarize my/.test(s))return summary();
+  if(/ما هذا المشروع|شنو هذا|شنو المشروع|what is this|about this project/.test(s))return lang==="ar"
+    ?"هذا رادار سطح الهجوم والشهادات من المبرمج مرتضى: يكتشف النطاقات الفرعية الحقيقية لأي نطاق من سجلات شفافية الشهادات العامة، يفحصها حياً في DNS، ويكشف المضيفين المعلّقين المعرّضين للاستيلاء والشهادات القريبة من الانتهاء والمضيفين حسّاسي الاسم — كل ذلك دفاعياً وبقراءة فقط."
+    :"This is the Attack Surface & Certificate Radar by Programmer Mortada: it discovers a domain's real subdomains from public Certificate Transparency logs, checks them live in DNS, and flags dangling takeover-risk hosts, soon-expiring certificates and sensitive-named hosts — defensively and read-only.";
+  if(/كيف أفحص|كيف استخدم|كيف أستخدم|طريقة الاستخدام|how do i scan|how to scan|how do i use|how to use/.test(s))return lang==="ar"
+    ?"اكتب نطاقك (مثل example.com) واضغط «ابدأ الفحص الحي». سأجلب الشهادات من شفافية الشهادات، أستخرج المضيفين، أفحصهم في DNS الحي، ثم راجع جدول المضيفين مرتّباً بالخطورة. احفظ «لقطة مراقبة» ليعلمك الفحص القادم بالمضيفين الجدد. إذا بلغت خدمة الشهادات حدّها، الصق قائمة مضيفين يدوياً."
+    :"Type your domain (e.g. example.com) and press “Start live scan”. Certificates are fetched from CT logs, hosts extracted and checked in live DNS, then review the host table sorted by risk. Save a watch snapshot so the next scan flags new hosts. If the certificate service is rate-limited, paste a host list manually.";
+  if(/مؤشرات اللوحة|مؤشرات لوحة|dashboard indicators|what do the.*indicators/.test(s))return lang==="ar"
+    ?"المؤشرات الثمانية محسوبة من فحصك الفعلي: المضيفون المكتشفون، الأحياء في DNS، الأموات، المعلّقون بخطر استيلاء (الأهم)، حسّاسو الاسم، الشهادات المسترجعة، ما ينتهي خلال 30 يوماً، والجدد منذ آخر فحص. الرسمان يوضحان قرب انتهاء الشهادات وتوزيع خطورة المضيفين."
+    :"The eight indicators are computed from your actual scan: discovered hosts, alive in DNS, dead, dangling takeover-risk (most important), sensitive names, retrieved certificates, expiring within 30 days, and new since last scan. The charts show certificate expiry proximity and host risk distribution.";
+  if(/معلّق|استيلاء|dangling|takeover/.test(s))return lang==="ar"
+    ?"المضيف المعلّق: سجل CNAME يشير لخدمة سحابية (GitHub Pages، Heroku، S3…) لم يعد خلفه عنوان — قد يستطيع مهاجم حجز نفس الاسم على الخدمة والاستيلاء على النطاق الفرعي. الحل: احذف سجل DNS أو أعد إنشاء المورد. هو «يحتاج مراجعة» وليس إثبات استيلاء."
+    :"A dangling host: a CNAME pointing at a cloud service (GitHub Pages, Heroku, S3…) with no address behind it — an attacker may claim that name on the service and take over the subdomain. Fix: delete the DNS record or recreate the resource. It means “review”, not proof of takeover.";
+  if(/شهاد|انتهاء|certificate|expir/.test(s))return lang==="ar"
+    ?"الشهادات تأتي من سجلات شفافية الشهادات (CertSpotter). ما ينتهي خلال 30 يوماً يحتاج تجديداً قبل أن يقطع موقعك. تذكّر: الاكتشاف يرى فقط المضيفين الذين صدرت لهم شهادة علنية يوماً ما."
+    :"Certificates come from CT logs via CertSpotter. Anything expiring within 30 days needs renewal before it breaks your site. Remember: discovery only sees hosts that once received a public certificate.";
+  if(/من صنع|من المطور|who made|who built|developer/.test(s))return lang==="ar"
+    ?"صنعني وطوّر هذا المشروع المبرمج مرتضى (Programmer Mortada).":"I and this project were made by Programmer Mortada (المبرمج مرتضى).";
+  if(/اسمك|your name|who are you/.test(s))return lang==="ar"?"أنا صابونة AI 🔴 مساعدك داخل هذا المشروع.":"I'm Sabouna AI 🔴 your assistant inside this project.";
+  return null;
+}
+async function askSab(q){
+  q=String(q||"").trim();if(!q)return;
+  sabMsg(q,"me");
+  const local=localAnswer(q);
+  if(local){sabMsg(local,"bot");return;}
+  const typing=sabMsg(t().thinking,"bot typing");
+  try{
+    const ctl=new AbortController();const timer=setTimeout(()=>ctl.abort(),25000);
+    const r=await fetch("https://sabouna-ai-production.up.railway.app/api/assistant/chat",{
+      method:"POST",headers:{"Content-Type":"application/json"},signal:ctl.signal,
+      body:JSON.stringify({message:q,project:"attack-surface-cert-radar",lang,history:sabHistory.slice(-10)})});
+    clearTimeout(timer);
+    sabHistory.push({role:"user",content:q});
+    const data=await r.json().catch(()=>({}));
+    typing.remove();
+    if(r.ok&&data.reply){sabMsg(data.reply,"bot");sabHistory.push({role:"assistant",content:data.reply});}
+    else sabMsg(data.error||t().unavail,"bot");
+  }catch(e){typing.remove();sabMsg(t().unavail,"bot");}
+}
+$("sabForm").addEventListener("submit",e=>{e.preventDefault();const v=$("sabIn").value;$("sabIn").value="";askSab(v);});
+$("sabBtn").onclick=()=>{
+  const p=$("sabPanel");p.classList.toggle("open");
+  const open=p.classList.contains("open");
+  $("sabBtn").setAttribute("aria-expanded",open);
+  if(open){if(!$("sabMsgs").children.length)sabMsg(t().sabHello,"bot");$("sabIn").focus();}
+};
+function closeSab(){$("sabPanel").classList.remove("open");$("sabBtn").setAttribute("aria-expanded","false");$("sabBtn").focus();}
+$("sabClose").onclick=closeSab;
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("sabPanel").classList.contains("open"))closeSab();});
+["pointermove","pointerdown"].forEach(ev=>document.addEventListener(ev,e=>{
+  const b=$("sabBtn").getBoundingClientRect(),cx=b.left+b.width/2,cy=b.top+b.height/2;
+  const ang=Math.atan2(e.clientY-cy,e.clientX-cx),d=Math.min(3.2,Math.hypot(e.clientX-cx,e.clientY-cy)/60);
+  document.querySelectorAll("#sabBtn .pupil").forEach(p=>p.style.transform="translate("+(Math.cos(ang)*d)+"px,"+(Math.sin(ang)*d)+"px)");
+}));
+applyLang();
+</script>
+</body>
+</html>

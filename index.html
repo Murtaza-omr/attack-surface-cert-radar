@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>رادار سطح الهجوم والشهادات | Attack Surface &amp; Certificate Radar — المبرمج مرتضى / Programmer Mortada</title>
+<title>رادار سطح الهجوم والشهادات | Attack Surface &amp; Certificate Radar — المطور مرتضى / Developer Mortada</title>
 <meta name="description" content="اكتشاف حقيقي للنطاقات الفرعية من سجلات شفافية الشهادات، فحص DNS حي، كشف النطاقات المعلّقة المعرّضة للاستيلاء والشهادات القريبة من الانتهاء. Real subdomain discovery from Certificate Transparency logs, live DNS checks, dangling-subdomain takeover risk and certificate expiry radar.">
 <style>
 :root{--bg:#070b18;--panel:rgba(255,255,255,.055);--panel2:rgba(255,255,255,.09);--line:rgba(255,255,255,.13);
@@ -236,7 +236,7 @@ const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;"
 let lang="ar";
 const I18N={
 ar:{title:"رادار سطح الهجوم والشهادات",subtitle:"اكتشاف النطاقات الفرعية من سجلات شفافية الشهادات + فحص DNS حي + مخاطر الاستيلاء وانتهاء الشهادات",
-credit:"المبرمج مرتضى / Programmer Mortada",dash:"لوحة التحكم الحية",dashHint:"مؤشرات حقيقية محسوبة من بيانات الفحص الفعلية: سجلات شفافية الشهادات (CertSpotter) وفحص DNS حي عبر Cloudflare DoH. لا بيانات وهمية — قبل أول فحص تبقى المؤشرات صفراً بصدق.",
+credit:"المطور مرتضى / Developer Mortada",dash:"لوحة التحكم الحية",dashHint:"مؤشرات حقيقية محسوبة من بيانات الفحص الفعلية: سجلات شفافية الشهادات (CertSpotter) وفحص DNS حي عبر Cloudflare DoH. لا بيانات وهمية — قبل أول فحص تبقى المؤشرات صفراً بصدق.",
 chExpiry:"شهادات حسب قرب الانتهاء",chRisk:"المضيفون حسب درجة الخطورة",
 scanT:"فحص نطاق حقيقي",scanHint:"أدخل نطاقاً تملكه أو مصرّحاً بفحصه. نجلب الشهادات غير المنتهية المعروفة لدى CertSpotter له ولنطاقاته الفرعية من سجلات شفافية الشهادات العامة (مع ترقيم الصفحات حتى حد معلن)، ثم نفحص كل مضيف مكتشف حياً في DNS. الفحص دفاعي وقراءة فقط: لا مسح منافذ ولا محاولات دخول.",
 domain:"النطاق",cap:"حد فحص DNS (مضيف)",scan:"ابدأ الفحص الحي",example:"جرّب example.com",
@@ -249,7 +249,7 @@ thHost:"المضيف",thStatus:"الحالة",thDns:"DNS الحي",thCert:"أح�
 certT:"تحليل الشهادات",certHint:"من بيانات الشهادات الفعلية المسترجعة: جهات الإصدار، الشهادات الملغاة، الشاملة (Wildcard)، وأقرب انتهاءات تحتاج تجديداً.",
 expT:"تصدير ومراقبة",expCsv:"تصدير CSV",expJson:"تصدير JSON",watch:"حفظ لقطة مراقبة (لكشف الجديد لاحقاً)",
 methodNote:"<b>المنهجية بصدق:</b> اكتشاف النطاقات الفرعية من شفافية الشهادات يرى فقط المضيفين على شهادات غير منتهية معروفة لدى CertSpotter — مضيفون بشهادات منتهية أو بلا شهادات لا يظهرون هنا. وكشف المعلّق يرى فقط CNAME بلا عنوان؛ خدمة تحلّ DNS وتخدم صفحة 404 قد تخفي استيلاءً لا نراه. خدمة CertSpotter المجانية محدودة المعدل (نحو 10 طلبات/ساعة لكل IP)؛ عند بلوغ الحد نعرض الخطأ كما هو ونقترح القائمة اليدوية. درجة الخطورة استدلالية شفافة بأسباب معلنة، و«معلّق» يعني راجعْه لا أنه مُستولى عليه. لا يغادر جهازك إلا اسم النطاق إلى CertSpotter وأسماء المضيفين إلى Cloudflare DoH.",
-logT:"سجل الأحداث",footCredit:"صُنع بواسطة المبرمج مرتضى / Programmer Mortada",contact:"تواصل",sabName:"صابونة AI",send:"إرسال",
+logT:"سجل الأحداث",footCredit:"صُنع بواسطة المطور مرتضى / Developer Mortada",contact:"تواصل",sabName:"صابونة AI",send:"إرسال",
 kHosts:"مضيف مكتشف",kAlive:"حي في DNS",kDead:"ميت / NXDOMAIN",kDangling:"معلّق — خطر استيلاء",kSensitive:"حسّاس الاسم",kCerts:"شهادة مسترجعة",kExpiring:"تنتهي خلال 30 يوماً",kNew:"جديد منذ آخر فحص",
 vEmpty:"لا فحص بعد. أدخل نطاقاً واضغط «ابدأ الفحص الحي» — ستظهر هنا خلاصة سطح الهجوم الحقيقية.",
 vScanning:"جارٍ الفحص الحي…",
@@ -274,7 +274,7 @@ sabHello:"أهلاً! أنا صابونة AI 🔴 اسألني عن هذا ال�
 sabPh:"اسأل صابونة…",thinking:"صابونة تفكّر…",unavail:"خدمة صابونة غير متاحة حالياً. جرّب بعد قليل — أسئلة المشروع والبيانات ما تزال تُجاب محلياً.",
 chips:["ما هذا المشروع؟","كيف أفحص نطاقي؟","ماذا تعني مؤشرات اللوحة؟","لخّص نتائج فحصي"]},
 en:{title:"Attack Surface & Certificate Radar",subtitle:"Subdomain discovery from Certificate Transparency + live DNS checks + takeover & expiry risk",
-credit:"المبرمج مرتضى / Programmer Mortada",dash:"Live Dashboard",dashHint:"Real indicators computed from actual scan data: Certificate Transparency records (CertSpotter) and live DNS checks via Cloudflare DoH. No fake data — before the first scan the indicators honestly stay at zero.",
+credit:"المطور مرتضى / Developer Mortada",dash:"Live Dashboard",dashHint:"Real indicators computed from actual scan data: Certificate Transparency records (CertSpotter) and live DNS checks via Cloudflare DoH. No fake data — before the first scan the indicators honestly stay at zero.",
 chExpiry:"Certificates by expiry proximity",chRisk:"Hosts by risk score",
 scanT:"Scan a real domain",scanHint:"Enter a domain you own or are authorized to assess. We fetch the non-expired certificates CertSpotter knows for it and its subdomains from public Certificate Transparency logs (paginated up to a stated cap), then check each discovered host live in DNS. Defensive and read-only: no port scanning, no login attempts.",
 domain:"Domain",cap:"DNS check cap (hosts)",scan:"Start live scan",example:"Try example.com",
@@ -287,7 +287,7 @@ thHost:"Host",thStatus:"Status",thDns:"Live DNS",thCert:"Latest cert expires",th
 certT:"Certificate analysis",certHint:"From the actual retrieved certificates: issuers, revoked certificates, wildcards, and the soonest expiries needing renewal.",
 expT:"Export & monitoring",expCsv:"Export CSV",expJson:"Export JSON",watch:"Save watch snapshot (detect new hosts later)",
 methodNote:"<b>Honest methodology:</b> CT-based discovery only sees hosts on non-expired certificates known to CertSpotter — hosts with expired or no certificates will not appear. Dangling detection only sees a CNAME with no address; a service that resolves DNS and serves a 404 page can hide a takeover we cannot see. The free CertSpotter service is rate-limited (~10 requests/hour per IP); when limited we show the error as-is and suggest the manual list. Risk scores are transparent heuristics with stated reasons, and “dangling” means review it, not that it is taken over. Only the domain name goes to CertSpotter and hostnames to Cloudflare DoH.",
-logT:"Event log",footCredit:"Built by المبرمج مرتضى / Programmer Mortada",contact:"Contact",sabName:"Sabouna AI",send:"Send",
+logT:"Event log",footCredit:"Built by المطور مرتضى / Developer Mortada",contact:"Contact",sabName:"Sabouna AI",send:"Send",
 kHosts:"Hosts discovered",kAlive:"Alive in DNS",kDead:"Dead / NXDOMAIN",kDangling:"Dangling — takeover risk",kSensitive:"Sensitive names",kCerts:"Certificates retrieved",kExpiring:"Expiring within 30 days",kNew:"New since last scan",
 vEmpty:"No scan yet. Enter a domain and press “Start live scan” — a real attack-surface summary will appear here.",
 vScanning:"Live scan running…",
@@ -724,8 +724,8 @@ function localAnswer(q){
   };
   if(/لخّص نتائج|لخص نتائج|نتائج فحصي|summary of my|my scan results|summarize my/.test(s))return summary();
   if(/ما هذا المشروع|شنو هذا|شنو المشروع|what is this|about this project/.test(s))return lang==="ar"
-    ?"هذا رادار سطح الهجوم والشهادات من المبرمج مرتضى: يكتشف النطاقات الفرعية الحقيقية لأي نطاق من سجلات شفافية الشهادات العامة، يفحصها حياً في DNS، ويكشف المضيفين المعلّقين المعرّضين للاستيلاء والشهادات القريبة من الانتهاء والمضيفين حسّاسي الاسم — كل ذلك دفاعياً وبقراءة فقط."
-    :"This is the Attack Surface & Certificate Radar by Programmer Mortada: it discovers a domain's real subdomains from public Certificate Transparency logs, checks them live in DNS, and flags dangling takeover-risk hosts, soon-expiring certificates and sensitive-named hosts — defensively and read-only.";
+    ?"هذا رادار سطح الهجوم والشهادات من المطور مرتضى: يكتشف النطاقات الفرعية الحقيقية لأي نطاق من سجلات شفافية الشهادات العامة، يفحصها حياً في DNS، ويكشف المضيفين المعلّقين المعرّضين للاستيلاء والشهادات القريبة من الانتهاء والمضيفين حسّاسي الاسم — كل ذلك دفاعياً وبقراءة فقط."
+    :"This is the Attack Surface & Certificate Radar by Developer Mortada: it discovers a domain's real subdomains from public Certificate Transparency logs, checks them live in DNS, and flags dangling takeover-risk hosts, soon-expiring certificates and sensitive-named hosts — defensively and read-only.";
   if(/كيف أفحص|كيف استخدم|كيف أستخدم|طريقة الاستخدام|how do i scan|how to scan|how do i use|how to use/.test(s))return lang==="ar"
     ?"اكتب نطاقك (مثل example.com) واضغط «ابدأ الفحص الحي». سأجلب الشهادات من شفافية الشهادات، أستخرج المضيفين، أفحصهم في DNS الحي، ثم راجع جدول المضيفين مرتّباً بالخطورة. احفظ «لقطة مراقبة» ليعلمك الفحص القادم بالمضيفين الجدد. إذا بلغت خدمة الشهادات حدّها، الصق قائمة مضيفين يدوياً."
     :"Type your domain (e.g. example.com) and press “Start live scan”. Certificates are fetched from CT logs, hosts extracted and checked in live DNS, then review the host table sorted by risk. Save a watch snapshot so the next scan flags new hosts. If the certificate service is rate-limited, paste a host list manually.";
@@ -739,7 +739,7 @@ function localAnswer(q){
     ?"الشهادات تأتي من سجلات شفافية الشهادات (CertSpotter). ما ينتهي خلال 30 يوماً يحتاج تجديداً قبل أن يقطع موقعك. تذكّر: الاكتشاف يرى فقط المضيفين الذين صدرت لهم شهادة علنية يوماً ما."
     :"Certificates come from CT logs via CertSpotter. Anything expiring within 30 days needs renewal before it breaks your site. Remember: discovery only sees hosts that once received a public certificate.";
   if(/من صنع|من المطور|who made|who built|developer/.test(s))return lang==="ar"
-    ?"صنعني وطوّر هذا المشروع المبرمج مرتضى (Programmer Mortada).":"I and this project were made by Programmer Mortada (المبرمج مرتضى).";
+    ?"صنعني وطوّر هذا المشروع المطور مرتضى (Developer Mortada).":"I and this project were made by Developer Mortada (المطور مرتضى).";
   if(/اسمك|your name|who are you/.test(s))return lang==="ar"?"أنا صابونة AI 🔴 مساعدك داخل هذا المشروع.":"I'm Sabouna AI 🔴 your assistant inside this project.";
   return null;
 }
